@@ -1,0 +1,54 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Günlük Ajandam</title>
+<meta name="claude:search" content="Telefon için Türkçe günlük ajanda. Günlük görevler işaretlenir, su bardakları sayılır, ödeme günleri geri sayılır ve her gün bir yemek menüsü önerilir.">
+<style>
+:root{color-scheme:light;--bg:#eef4ee;--card:#fff;--ink:#163a2d;--soft:#527063;--leaf:#2f7d55;--water:#1f7fb5;--warn:#a85a00;--line:#cfe0d3;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1f19;--card:#182d24;--ink:#e6f2ea;--soft:#a3bfb0;--leaf:#6fca98;--water:#63bfee;--warn:#ffb457;--line:#2c4a3c}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1f19;--card:#182d24;--ink:#e6f2ea;--soft:#a3bfb0;--leaf:#6fca98;--water:#63bfee;--warn:#ffb457;--line:#2c4a3c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:20px 16px}h1{font:600 28px/1.2 Georgia,serif;margin:0}h2{font:600 20px Georgia,serif;margin:28px 0 8px}
+p{margin:4px 0;color:var(--soft)}
+.glasses{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+.glasses button{height:52px;border:2px solid var(--water);border-top:0;border-radius:3px 3px 10px 10px;background:none;cursor:pointer}
+.glasses button[aria-pressed=true]{background:var(--water)}
+label.row{display:flex;gap:12px;align-items:center;background:var(--card);padding:12px;border-bottom:1px solid var(--line)}
+label.row span{flex:1}input[type=checkbox]{width:24px;height:24px;accent-color:var(--leaf)}
+input:checked+span{text-decoration:line-through;color:var(--soft)}
+input[type=time],input[type=number]{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px}
+input[type=number]{width:60px}.late{color:var(--warn);font-weight:600}
+.box{background:var(--card);padding:12px;border-radius:10px}
+</style></head><body><main>
+<h1 id="date"></h1><p id="sum"></p>
+<h2>Su: <span id="wc"></span>/8 bardak</h2><div class="glasses" id="glasses"></div>
+<h2>Bugün</h2><div id="tasks"></div>
+<h2>Ödemeler</h2><div id="pays"></div>
+<h2>Günün yemek önerisi</h2><div class="box" id="meal"></div>
+<p style="margin-top:24px">Saatleri ve ödeme günlerini dokunarak değiştirebilirsiniz. İşaretler her gün sıfırlanır. Bu sayfa kapalıyken bildirim göndermez; bunun için takvim dosyasını kullanın.</p>
+</main><script>
+const $=i=>document.getElementById(i),now=new Date(),day=now.toLocaleDateString('sv'),month=day.slice(0,7);
+let s={};try{s=JSON.parse(localStorage.getItem('ajanda'))||{}}catch(e){}
+s.times=s.times||{};s.days=s.days||{kira:1,fatura:10};s.paid=s.paid||{};
+if(s.day!==day){s.day=day;s.water=0;s.done={}}
+const save=()=>{try{localStorage.setItem('ajanda',JSON.stringify(s))}catch(e){}};
+const T=[['cay','Yeşil çay iç','09:00'],['yemek','Akşam yemeğini planla','11:00'],['odev','Oğlumun ödevini kontrol et','18:00'],['aile','Annemi ve babamı ara','19:30'],['kitap','Kitap okuma saati','21:30']];
+function row(box,checked,text,extra,onCheck){const l=document.createElement('label');l.className='row';l.innerHTML='<input type="checkbox"><span></span>';l.children[0].checked=checked;l.children[1].textContent=text;l.children[0].onchange=e=>{onCheck(e.target.checked);save();draw()};l.append(extra);box.append(l)}
+function field(type,val,label,fn){const i=document.createElement('input');i.type=type;i.value=val;i.setAttribute('aria-label',label);if(type==='number'){i.min=1;i.max=28}i.onchange=()=>{fn(i.value);save();draw()};return i}
+function draw(){
+$('date').textContent=now.toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long'});
+$('wc').textContent=s.water;$('glasses').innerHTML='';
+for(let n=1;n<=8;n++){const b=document.createElement('button');b.setAttribute('aria-label',n+'. bardak');b.setAttribute('aria-pressed',n<=s.water);b.onclick=()=>{s.water=s.water===n?n-1:n;save();draw()};$('glasses').append(b)}
+$('tasks').innerHTML='';const hm=now.toTimeString().slice(0,5);let left=0;
+T.forEach(([id,name,def])=>{const t=s.times[id]||def;row($('tasks'),!!s.done[id],name,field('time',t,name+' saati',v=>s.times[id]=v||def),v=>s.done[id]=v);if(!s.done[id]){left++;if(t<hm)$('tasks').lastChild.children[1].className='late'}});
+$('sum').textContent=left?left+' görev sizi bekliyor.':'Bugünkü görevlerin hepsi tamam.';
+$('pays').innerHTML='';
+[['kira','Kira ödemesi'],['fatura','Fatura kontrolü']].forEach(([id,name])=>{const d=s.days[id],paid=s.paid[id]===month,diff=d-now.getDate();
+const info=paid?'bu ay tamam':diff>0?diff+' gün kaldı':diff===0?'bugün':-diff+' gün gecikti';
+row($('pays'),paid,name+' (ayın '+d+'. günü): '+info,field('number',d,name+' günü',v=>s.days[id]=Math.min(28,Math.max(1,+v||1))),v=>s.paid[id]=v?month:'');if(!paid&&diff<=3)$('pays').lastChild.children[1].className='late'});
+}
+const M=[['Menemen','Mercimek çorbası, bulgur pilavı, cacık','Fırın tavuk ve sebze'],['Peynir, zeytin, domates','Zeytinyağlı taze fasulye, yoğurt','Izgara köfte, salata'],['Yulaf, muz, ceviz','Tavuklu salata','Kuru fasulye, pilav, turşu'],['Haşlanmış yumurta, söğüş','Ezogelin çorbası, peynirli tost','Fırın balık, roka'],['Sebzeli omlet','Nohutlu bulgur, ayran','Kıymalı ıspanak, yoğurt'],['Lor peynirli ekmek','Yayla çorbası, zeytinyağlı pırasa','Sebzeli tavuk sote'],['Kahvaltı tabağı','Mercimek köftesi, marul','Karnıyarık, cacık']];
+const m=M[Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/864e5)%7];
+['Kahvaltı','Öğle','Akşam'].forEach((k,i)=>{const p=document.createElement('p');p.textContent=k+': '+m[i];$('meal').append(p)});
+draw();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&new Date().toLocaleDateString('sv')!==day)location.reload()});
+</script></body></html>
